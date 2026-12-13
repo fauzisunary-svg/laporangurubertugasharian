@@ -1187,11 +1187,32 @@
             <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200">
                 <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-200 pb-4">
                     <div>
-                        <h3 class="text-base font-bold text-slate-900">Senarai Induk Guru Sekolah (54 Orang)</h3>
-                        <p class="text-xs text-slate-500">Barisan Pentadbir (Bil 1–4) bertindak sebagai Pengesah Laporan, manakala Bil 5–54 dijadualkan dalam pusingan bertugas mingguan.</p>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <h3 class="text-base font-bold text-slate-900">Senarai Induk Guru Sekolah (<span id="teacher-dir-total">54</span> Orang)</h3>
+                            <span id="superadmin-dir-badge" class="hidden px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-[11px] font-extrabold">
+                                <i class="fa-solid fa-crown mr-1 text-amber-600"></i>Mod Pengurusan Super Admin Aktif
+                            </span>
+                        </div>
+                        <p class="text-xs text-slate-500">Barisan Pentadbir bertindak sebagai Pengesah Laporan, manakala Guru Bertugas dijadualkan dalam pusingan bertugas mingguan.</p>
                     </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <input type="text" id="teacher-dir-search" oninput="renderTeacherDirectory()" placeholder="Cari nama, peranan atau opsyen..." class="rounded-xl border border-slate-300 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-kpm-600" />
+                        <button type="button" id="btn-sa-add-teacher" onclick="openSuperAdminTeacherModal(null)" class="hidden px-3.5 py-2 rounded-xl bg-kpm-700 hover:bg-kpm-800 text-white text-xs font-bold shadow-sm transition flex items-center gap-1.5">
+                            <i class="fa-solid fa-user-plus"></i> Tambah Guru / Pentadbir
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Bar Alat Tambahan Khusus Super Admin -->
+                <div id="superadmin-master-toolbar" class="hidden mt-3 p-3.5 rounded-xl bg-slate-900 text-white flex flex-col md:flex-row md:items-center md:justify-between gap-3 text-xs">
                     <div class="flex items-center gap-2">
-                        <input type="text" id="teacher-dir-search" oninput="renderTeacherDirectory()" placeholder="Cari nama atau opsyen..." class="rounded-xl border border-slate-300 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-kpm-600" />
+                        <i class="fa-solid fa-shield-halved text-amber-400 text-base"></i>
+                        <span><strong>Kawalan Penuh Super Admin:</strong> Anda bebas menambah, menyunting peranan sistem, mengubahsuai rekod guru, dan mengurus pangkalan data induk.</span>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2 shrink-0">
+                        <button type="button" onclick="openSuperAdminSystemMaintenanceModal()" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold transition">
+                            <i class="fa-solid fa-sliders mr-1"></i> Pengurusan Induk &amp; Sistem
+                        </button>
                     </div>
                 </div>
 
@@ -1204,6 +1225,7 @@
                                 <th class="py-2.5 px-3">Kod &amp; Jawatan</th>
                                 <th class="py-2.5 px-3">Opsyen Dominan</th>
                                 <th class="py-2.5 px-3">Peranan Sistem</th>
+                                <th id="th-sa-teacher-actions" class="hidden py-2.5 px-3 text-right">Kawalan Super Admin</th>
                             </tr>
                         </thead>
                         <tbody id="teacher-directory-tbody" class="divide-y divide-slate-200"></tbody>
@@ -4254,24 +4276,293 @@
             const tbody = document.getElementById('teacher-directory-tbody');
             if (!tbody) return;
 
+            const isSA = Boolean(appState.currentSessionAuth?.isSuperAdmin);
+            const totalEl = document.getElementById('teacher-dir-total');
+            if (totalEl) totalEl.textContent = appState.teachers.length;
+
+            const saBadge = document.getElementById('superadmin-dir-badge');
+            const saAddBtn = document.getElementById('btn-sa-add-teacher');
+            const saToolbar = document.getElementById('superadmin-master-toolbar');
+            const saActionTh = document.getElementById('th-sa-teacher-actions');
+
+            if (saBadge) saBadge.classList.toggle('hidden', !isSA);
+            if (saAddBtn) saAddBtn.classList.toggle('hidden', !isSA);
+            if (saToolbar) saToolbar.classList.toggle('hidden', !isSA);
+            if (saActionTh) saActionTh.classList.toggle('hidden', !isSA);
+
             const list = appState.teachers.filter(t => {
                 if (!q) return true;
-                return `${sanitizeName(t.name)} ${t.code} ${t.option}`.toLowerCase().includes(q);
+                const roleStr = t.isAdmin ? "pentadbir pengesah" : "guru bertugas";
+                return `${sanitizeName(t.name)} ${t.code} ${t.option} ${roleStr}`.toLowerCase().includes(q);
             });
 
-            tbody.innerHTML = list.map(t => `
-                <tr class="hover:bg-slate-50">
-                    <td class="py-2.5 px-3 text-xs font-bold text-slate-500">${t.id}</td>
-                    <td class="py-2.5 px-3 text-xs font-extrabold text-slate-900">${sanitizeName(t.name)}</td>
-                    <td class="py-2.5 px-3 text-xs text-slate-600">${t.code}</td>
-                    <td class="py-2.5 px-3 text-xs text-slate-600">${t.option}</td>
-                    <td class="py-2.5 px-3 text-xs">
-                        ${t.isAdmin
-                            ? '<span class="px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800 font-bold">Pentadbir / Pengesah</span>'
-                            : '<span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold">Guru Bertugas</span>'}
+            tbody.innerHTML = list.map((t, idx) => {
+                const roleBadge = t.isAdmin
+                    ? `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800 font-bold"><i class="fa-solid fa-stamp text-[10px]"></i>Pentadbir / Pengesah</span>`
+                    : `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold"><i class="fa-solid fa-chalkboard-user text-[10px]"></i>Guru Bertugas</span>`;
+
+                const saControlsTd = isSA ? `
+                    <td class="py-2.5 px-3 text-right whitespace-nowrap space-x-1">
+                        <button type="button" onclick="quickToggleTeacherRole(${t.id})" class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-[11px] font-bold" title="Tukar Peranan Sistem (Pentadbir / Guru Bertugas)">
+                            <i class="fa-solid fa-repeat mr-1"></i>Tukar Peranan
+                        </button>
+                        <button type="button" onclick="openSuperAdminTeacherModal(${t.id})" class="px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 text-[11px] font-bold" title="Sunting Rekod Guru">
+                            <i class="fa-solid fa-pen-to-square"></i> Edit
+                        </button>
+                        <button type="button" onclick="confirmDeleteTeacherBySuperAdmin(${t.id})" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-bold" title="Padam Rekod Guru">
+                            <i class="fa-solid fa-trash"></i>
+                        </button>
                     </td>
-                </tr>
-            `).join('');
+                ` : '';
+
+                return `
+                    <tr class="hover:bg-slate-50">
+                        <td class="py-2.5 px-3 text-xs font-bold text-slate-500">${idx + 1} <span class="text-[10px] text-slate-400">(#${t.id})</span></td>
+                        <td class="py-2.5 px-3 text-xs font-extrabold text-slate-900">${sanitizeName(t.name)}</td>
+                        <td class="py-2.5 px-3 text-xs text-slate-600">${t.code}</td>
+                        <td class="py-2.5 px-3 text-xs text-slate-600">${t.option}</td>
+                        <td class="py-2.5 px-3 text-xs">${roleBadge}</td>
+                        ${saControlsTd}
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function quickToggleTeacherRole(teacherId) {
+            if (!appState.currentSessionAuth?.isSuperAdmin) {
+                showToast("Tindakan ini hanya dibenarkan untuk Super Admin.", "error");
+                return;
+            }
+            const t = appState.teachers.find(x => x.id === Number(teacherId));
+            if (!t) return;
+
+            t.isAdmin = !t.isAdmin;
+            const newRoleName = t.isAdmin ? "Pentadbir / Pengesah" : "Guru Bertugas";
+            recordSecurityAudit(
+                "UBAH PERANAN SISTEM (SUPER ADMIN)",
+                t.name,
+                `Super Admin menukar peranan sistem kepada ${newRoleName}.`,
+                "SUPER ADMIN"
+            );
+            saveState();
+            refreshAllViews();
+            showToast(`Peranan ${sanitizeName(t.name)} ditukar kepada ${newRoleName}.`, "success");
+        }
+
+        function openSuperAdminTeacherModal(teacherId = null) {
+            if (!appState.currentSessionAuth?.isSuperAdmin) {
+                showToast("Akses terhad kepada Super Admin sahaja.", "error");
+                return;
+            }
+            const isEdit = teacherId !== null;
+            const teacher = isEdit ? appState.teachers.find(x => x.id === Number(teacherId)) : null;
+
+            openModal(isEdit ? `Sunting Rekod Guru — ${sanitizeName(teacher.name)}` : "Tambah Guru / Pentadbir Baharu (Super Admin)", `
+                <div class="space-y-4">
+                    <div class="p-3 rounded-xl bg-amber-50 border border-amber-300 text-xs text-amber-950">
+                        <i class="fa-solid fa-crown text-amber-600 mr-1"></i> <strong>Mod Super Admin:</strong> Sebarang penambahan atau perubahan maklumat dan peranan sistem akan dikemaskini serta-merta ke seluruh modul pelaporan.
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div class="sm:col-span-2">
+                            <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Nama Penuh Guru / Pentadbir *</label>
+                            <input type="text" id="sa-t-name" value="${isEdit ? sanitizeName(teacher.name) : ''}" placeholder="Contoh: AHMAD BIN ALI" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-bold uppercase" />
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Kod &amp; Jawatan</label>
+                            <input type="text" id="sa-t-code" value="${isEdit ? teacher.code : 'GAB - GURU AKADEMIK BIASA/GURU PENOLONG'}" placeholder="Cth: GAB - GURU AKADEMIK BIASA" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-semibold" />
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Opsyen Dominan</label>
+                            <input type="text" id="sa-t-option" value="${isEdit ? teacher.option : ''}" placeholder="Cth: MATEMATIK / FIZIK / SAINS" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-semibold uppercase" />
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Peranan Sistem *</label>
+                            <select id="sa-t-role" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm font-bold">
+                                <option value="GURU" ${!isEdit || !teacher.isAdmin ? 'selected' : ''}>Guru Bertugas (Dijadualkan dalam Pusingan Mingguan)</option>
+                                <option value="ADMIN" ${isEdit && teacher.isAdmin ? 'selected' : ''}>Pentadbir / Pengesah (Pengetua / Penolong Kanan Pengesah Laporan)</option>
+                            </select>
+                        </div>
+                        ${isEdit ? `
+                        <div class="sm:col-span-2 flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200">
+                            <div class="text-xs">
+                                <span class="font-bold text-slate-800 block">Status Kata Laluan Pengguna</span>
+                                <span class="text-slate-500">${teacher.passwordChanged ? 'Telah ditukar oleh pengguna (6 aksara/digit)' : 'Masih menggunakan kata laluan awal (ASiS27)'}</span>
+                            </div>
+                            <label class="inline-flex items-center gap-2 text-xs font-bold text-amber-800 cursor-pointer">
+                                <input type="checkbox" id="sa-t-reset-pw" class="w-4 h-4 rounded text-amber-600" /> Reset ke ASiS27
+                            </label>
+                        </div>` : ''}
+                    </div>
+                    <div class="pt-2 flex justify-end gap-2">
+                        <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-600">Batal</button>
+                        <button type="button" onclick="saveSuperAdminTeacherForm(${isEdit ? teacher.id : 'null'})" class="px-4 py-2.5 rounded-xl bg-kpm-700 hover:bg-kpm-800 text-white text-xs font-bold shadow">
+                            <i class="fa-solid fa-floppy-disk mr-1"></i> ${isEdit ? 'Simpan Perubahan' : 'Tambah ke Senarai Induk'}
+                        </button>
+                    </div>
+                </div>
+            `);
+        }
+
+        function saveSuperAdminTeacherForm(teacherId) {
+            if (!appState.currentSessionAuth?.isSuperAdmin) return;
+            const rawName = (document.getElementById('sa-t-name')?.value || "").trim().toUpperCase();
+            const cleanName = sanitizeName(rawName);
+            const code = (document.getElementById('sa-t-code')?.value || "").trim().toUpperCase() || "GAB - GURU AKADEMIK BIASA/GURU PENOLONG";
+            const option = (document.getElementById('sa-t-option')?.value || "").trim().toUpperCase() || "AKADEMIK";
+            const isAdmin = document.getElementById('sa-t-role')?.value === "ADMIN";
+
+            if (!cleanName) {
+                showToast("Sila masukkan nama penuh guru atau pentadbir.", "error");
+                return;
+            }
+
+            if (teacherId === null) {
+                const maxId = appState.teachers.reduce((m, x) => Math.max(m, Number(x.id || 0)), 0);
+                const newTeacher = {
+                    id: maxId + 1,
+                    name: cleanName,
+                    code,
+                    option,
+                    isAdmin,
+                    password: INITIAL_TEACHER_PW,
+                    loginCount: 0,
+                    passwordChanged: false
+                };
+                appState.teachers.push(newTeacher);
+                recordSecurityAudit(
+                    "TAMBAH REKOD GURU (SUPER ADMIN)",
+                    cleanName,
+                    `Super Admin menambah rekod baharu dengan peranan ${isAdmin ? 'Pentadbir / Pengesah' : 'Guru Bertugas'}.`,
+                    "SUPER ADMIN"
+                );
+                showToast(`${cleanName} berjaya ditambah ke senarai induk!`, "success");
+            } else {
+                const t = appState.teachers.find(x => x.id === Number(teacherId));
+                if (!t) return;
+                t.name = cleanName;
+                t.code = code;
+                t.option = option;
+                t.isAdmin = isAdmin;
+
+                const shouldResetPw = Boolean(document.getElementById('sa-t-reset-pw')?.checked);
+                if (shouldResetPw) {
+                    t.password = INITIAL_TEACHER_PW;
+                    t.passwordChanged = false;
+                    t.loginCount = 0;
+                }
+                recordSecurityAudit(
+                    "KEMASKINI REKOD GURU (SUPER ADMIN)",
+                    cleanName,
+                    `Super Admin mengemaskini maklumat/peranan (${isAdmin ? 'Pentadbir / Pengesah' : 'Guru Bertugas'})${shouldResetPw ? ' & menetapkan semula kata laluan ke ASiS27' : ''}.`,
+                    "SUPER ADMIN"
+                );
+                showToast(`Rekod ${cleanName} berjaya dikemaskini!`, "success");
+            }
+
+            saveState();
+            closeModal();
+            refreshAllViews();
+        }
+
+        function confirmDeleteTeacherBySuperAdmin(teacherId) {
+            if (!appState.currentSessionAuth?.isSuperAdmin) return;
+            const t = appState.teachers.find(x => x.id === Number(teacherId));
+            if (!t) return;
+
+            openModal("Pengesahan Pemadaman Rekod Guru (Super Admin)", `
+                <div class="space-y-4">
+                    <div class="p-3.5 rounded-xl bg-rose-50 border border-rose-300 text-xs text-rose-900">
+                        Adakah anda pasti ingin memadam rekod <strong>${sanitizeName(t.name)}</strong> daripada senarai induk guru? Rekod ini juga akan digugurkan daripada penjadualan mingguan yang belum berjalan.
+                    </div>
+                    <div class="flex justify-end gap-2">
+                        <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-600">Batal</button>
+                        <button type="button" onclick="executeDeleteTeacherBySuperAdmin(${t.id})" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow">
+                            <i class="fa-solid fa-trash mr-1"></i> Ya, Padam Rekod
+                        </button>
+                    </div>
+                </div>
+            `);
+        }
+
+        function executeDeleteTeacherBySuperAdmin(teacherId) {
+            if (!appState.currentSessionAuth?.isSuperAdmin) return;
+            const idx = appState.teachers.findIndex(x => x.id === Number(teacherId));
+            if (idx === -1) return;
+            const removed = appState.teachers[idx];
+            appState.teachers.splice(idx, 1);
+
+            const fallbackDuty = appState.teachers.find(x => !x.isAdmin)?.id || (appState.teachers[0]?.id || 1);
+            Object.values(appState.rosters || {}).forEach(yearMap => {
+                Object.values(yearMap || {}).forEach(rObj => {
+                    if (Array.isArray(rObj.teamIds)) {
+                        rObj.teamIds = rObj.teamIds.map(id => Number(id) === Number(teacherId) ? fallbackDuty : id);
+                    }
+                    if (Array.isArray(rObj.penyayangIds)) {
+                        rObj.penyayangIds = rObj.penyayangIds.map(id => Number(id) === Number(teacherId) ? fallbackDuty : id);
+                    }
+                    if (Array.isArray(rObj.disiplinIds)) {
+                        rObj.disiplinIds = rObj.disiplinIds.map(id => Number(id) === Number(teacherId) ? fallbackDuty : id);
+                    }
+                });
+            });
+
+            recordSecurityAudit(
+                "PADAM REKOD GURU (SUPER ADMIN)",
+                removed.name,
+                "Super Admin memadam rekod guru daripada senarai induk sistem.",
+                "SUPER ADMIN"
+            );
+            saveState();
+            closeModal();
+            refreshAllViews();
+            showToast(`Rekod ${sanitizeName(removed.name)} telah dipadamkan.`, "info");
+        }
+
+        function openSuperAdminSystemMaintenanceModal() {
+            if (!appState.currentSessionAuth?.isSuperAdmin) return;
+            openModal("Panel Pengurusan Induk & Penyelenggaraan Super Admin", `
+                <div class="space-y-4 text-xs">
+                    <div class="p-3.5 rounded-xl bg-slate-900 text-white">
+                        <div class="font-bold text-amber-400 mb-1"><i class="fa-solid fa-crown mr-1"></i> Kawalan Pentadbiran Peringkat Tertinggi</div>
+                        <p class="text-slate-300">Gunakan tindakan di bawah untuk menyelenggara data induk sistem, jadual pusingan guru, dan kata laluan pengguna.</p>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <button type="button" onclick="closeModal(); openSuperAdminTeacherModal(null);" class="p-3.5 rounded-xl border border-slate-200 hover:bg-kpm-50 text-left transition">
+                            <div class="font-extrabold text-kpm-800"><i class="fa-solid fa-user-plus mr-1"></i> Tambah Guru / Pentadbir</div>
+                            <div class="text-slate-500 mt-0.5">Daftar guru atau pentadbir baharu ke senarai induk.</div>
+                        </button>
+                        <button type="button" onclick="closeModal(); openResetTeacherPasswordModal();" class="p-3.5 rounded-xl border border-slate-200 hover:bg-amber-50 text-left transition">
+                            <div class="font-extrabold text-amber-800"><i class="fa-solid fa-key mr-1"></i> Reset Kata Laluan Pengguna</div>
+                            <div class="text-slate-500 mt-0.5">Tetapkan semula kata laluan mana-mana guru ke ASiS27.</div>
+                        </button>
+                        <button type="button" onclick="closeModal(); regenerateAutoRoster();" class="p-3.5 rounded-xl border border-slate-200 hover:bg-emerald-50 text-left transition">
+                            <div class="font-extrabold text-emerald-800"><i class="fa-solid fa-arrows-rotate mr-1"></i> Jana Semula Jadual Mingguan</div>
+                            <div class="text-slate-500 mt-0.5">Susun semula pusingan 42 minggu mengikut senarai guru terkini.</div>
+                        </button>
+                        <button type="button" onclick="restoreDefaultTeachersMaster()" class="p-3.5 rounded-xl border border-rose-200 hover:bg-rose-50 text-left transition">
+                            <div class="font-extrabold text-rose-800"><i class="fa-solid fa-database mr-1"></i> Pulih Senarai Asal 54 Guru</div>
+                            <div class="text-slate-500 mt-0.5">Kembalikan senarai asal 54 guru sekolah jika diperlukan.</div>
+                        </button>
+                    </div>
+                </div>
+            `);
+        }
+
+        function restoreDefaultTeachersMaster() {
+            if (!appState.currentSessionAuth?.isSuperAdmin) return;
+            appState.teachers = JSON.parse(JSON.stringify(DEFAULT_TEACHERS));
+            ensureTeacherPasswords();
+            appState.rosters[appState.currentYear] = generateAutoRosterForYear(appState.currentYear);
+            recordSecurityAudit(
+                "PULIH SENARAI INDUK ASAL (SUPER ADMIN)",
+                "SUPER ADMIN",
+                "Super Admin memulihkan senarai asal 54 orang guru sekolah.",
+                "SUPER ADMIN"
+            );
+            saveState();
+            closeModal();
+            refreshAllViews();
+            showToast("Senarai asal 54 orang guru berjaya dipulihkan!", "success");
         }
 
         // ==================== TAB 7: PENYELARASAN TAKWIM ====================
